@@ -1,1029 +1,1455 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>ผลลบหรรษา - เกมแตะผลลบ AI</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ผลลบหรรษา - เกมแตะผลบวก Real-Time</title>
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            dark: '#0B0F19',
-                            panel: '#1A233A',
-                            primary: '#00F0FF',
-                            secondary: '#FF003C',
-                            success: '#00FF66',
-                            warning: '#FFDE00',
-                        }
-                    },
-                    fontFamily: {
-                        prompt: ['Prompt', 'sans-serif']
-                    }
-                }
-            }
-        }
-    </script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <!-- Google Fonts: Kanit & Prompt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800;900&family=Prompt:wght@300;400;600;700&display=swap" rel="stylesheet">
 
-    <!-- FontAwesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Tone.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
 
-    <!-- Tone.js for Audio -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- MediaPipe Pose & Camera Utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 
-    <!-- Canvas Confetti -->
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --neon-cyan: #22d3ee;
+      --neon-purple: #a855f7;
+      --neon-amber: #fbbf24;
+    }
 
-    <!-- TensorFlow.js and MoveNet Pose Detection -->
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection"></script>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
 
-    <style>
-        * {
-            user-select: none;
-            -webkit-user-select: none;
-            box-sizing: border-box;
-            font-family: 'Prompt', sans-serif;
-        }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Kanit', 'Prompt', sans-serif;
+      background-color: #050816;
+      color: #f8fafc;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
 
-        body {
-            background-color: #0B0F19;
-            color: #F8FAFC;
-            overflow: hidden;
-            touch-action: manipulation;
-        }
+    /* Animated Space Background */
+    .space-bg {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(168, 85, 247, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 80% 30%, rgba(34, 211, 238, 0.18) 0%, transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(251, 191, 36, 0.12) 0%, transparent 45%),
+        linear-gradient(135deg, #040712 0%, #0b1120 50%, #110c24 100%);
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+    }
 
-        /* 100% Mirroring for realistic camera feel */
-        .mirror-x {
-            transform: scaleX(-1);
-        }
+    .stars-layer {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1.5px 1.5px at 10% 15%, rgba(255,255,255,0.85), transparent),
+        radial-gradient(1px 1px at 25% 40%, rgba(34,211,238,0.8), transparent),
+        radial-gradient(2px 2px at 45% 22%, rgba(255,255,255,0.75), transparent),
+        radial-gradient(1.5px 1.5px at 65% 60%, rgba(168,85,247,0.85), transparent),
+        radial-gradient(1px 1px at 80% 18%, rgba(255,255,255,0.9), transparent),
+        radial-gradient(2px 2px at 90% 72%, rgba(251,191,36,0.7), transparent),
+        radial-gradient(1px 1px at 15% 82%, rgba(255,255,255,0.6), transparent),
+        radial-gradient(1.5px 1.5px at 55% 88%, rgba(34,211,238,0.75), transparent);
+      background-size: 320px 320px;
+      animation: twinkle 8s ease-in-out infinite alternate;
+    }
 
-        /* Dark Gamer Glassmorphism */
-        .glass-panel {
-            background: rgba(26, 35, 58, 0.85);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 2px solid rgba(0, 240, 255, 0.2);
-            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8), inset 0 0 15px rgba(0, 240, 255, 0.05);
-        }
+    @keyframes twinkle {
+      0% { opacity: 0.55; transform: scale(1); }
+      100% { opacity: 1; transform: scale(1.03); }
+    }
 
-        /* Massive Text Outline for Question */
-        .text-stroke-massive {
-            -webkit-text-stroke: 8px #000000;
-            text-shadow: 0 10px 25px rgba(0, 0, 0, 1), 0 0 40px rgba(0, 240, 255, 0.4);
-        }
-        @media (min-width: 768px) {
-            .text-stroke-massive {
-                -webkit-text-stroke: 12px #000000;
-            }
-        }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
 
-        /* Animations */
-        @keyframes glow-pulse {
-            0%, 100% { box-shadow: 0 0 15px rgba(0, 240, 255, 0.4); }
-            50% { box-shadow: 0 0 30px rgba(0, 240, 255, 0.8); }
-        }
-        .animate-glow-border {
-            animation: glow-pulse 2s infinite;
-        }
+    .neon-border-purple {
+      border-color: rgba(168, 85, 247, 0.55);
+      box-shadow: 0 0 24px rgba(168, 85, 247, 0.22);
+    }
 
-        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(11, 15, 25, 0.8); }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #00F0FF; border-radius: 4px; }
-    </style>
+    .neon-text-title {
+      background: linear-gradient(90deg, #22d3ee, #a855f7, #fbbf24);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.4));
+    }
+
+    /* Super Large High-Contrast Math Question */
+    .question-text {
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: 0.04em;
+      -webkit-text-stroke: 3px #090d16;
+      text-shadow:
+        0 4px 0 #090d16,
+        0 8px 20px rgba(0, 0, 0, 0.85),
+        0 0 26px rgba(34, 211, 238, 0.6);
+      line-height: 1.05;
+    }
+
+    /* Tilted Bonus Badge (bottom-right edge, never blocks question) */
+    .bonus-badge {
+      position: absolute;
+      right: -26px;
+      bottom: -22px;
+      transform: rotate(-38deg);
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #fff;
+      font-weight: 900;
+      padding: 6px 18px;
+      border-radius: 9999px;
+      border: 2px solid #fef08a;
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.75);
+      font-size: clamp(0.85rem, 2vw, 1.15rem);
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      animation: pulseBonus 0.85s ease-in-out infinite alternate;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    @keyframes pulseBonus {
+      0% { transform: rotate(-38deg) scale(1); }
+      100% { transform: rotate(-38deg) scale(1.08); }
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      accent-color: #22d3ee;
+    }
+
+    /* Game Button Style */
+    .btn-neon {
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .btn-neon:hover {
+      transform: translateY(-2px) scale(1.02);
+    }
+    .btn-neon:active {
+      transform: translateY(1px) scale(0.98);
+    }
+  </style>
 </head>
-<body class="w-screen h-screen relative flex flex-col justify-between items-center overflow-hidden bg-brand-dark">
+<body class="relative">
+  <div class="space-bg"></div>
+  <div class="stars-layer"></div>
 
-    <!-- CAMERA & CANVAS -->
-    <div id="viewport-container" class="absolute inset-0 w-full h-full bg-black overflow-hidden z-0">
-        <video id="webcam" class="absolute inset-0 w-full h-full object-cover mirror-x hidden" playsinline muted></video>
-        <canvas id="game-canvas" class="absolute inset-0 w-full h-full object-cover z-10"></canvas>
+  <!-- Hidden video element for MediaPipe -->
+  <video id="webcamVideo" playsinline autoplay muted class="hidden"></video>
+
+  <!-- ==================== HOME SCREEN ==================== -->
+  <section id="homeScreen" class="min-h-screen w-full flex flex-col justify-between items-center px-4 py-6 sm:py-8 relative z-10">
+    <div class="w-full max-w-2xl mx-auto flex flex-col items-center">
+      <!-- Top Row: Settings Button -->
+      <div class="w-full flex justify-end mb-2">
+        <button id="openSettingsBtn" class="btn-neon glass-card neon-border-purple px-4 py-2 rounded-full flex items-center gap-2 text-sm sm:text-base font-semibold text-purple-200 hover:text-white hover:border-purple-400 cursor-pointer">
+          <span class="text-lg">⚙️</span>
+          <span>ตั้งค่าครูผู้สอน</span>
+        </button>
+      </div>
+
+      <!-- Header -->
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-xs sm:text-sm font-semibold mb-3">
+          <span>✨ AI Motion Math Game</span>
+        </div>
+        <h1 class="text-5xl sm:text-7xl font-black tracking-tight neon-text-title mb-2">
+          ผลลบหรรษา
+        </h1>
+        <p class="text-slate-200 text-base sm:text-xl font-medium max-w-lg mx-auto">
+          เกมแตะผลบวก Real-Time ตอบคำถามโดยใช้ท่าทางมือผ่านกล้อง!
+        </p>
+      </div>
+
+      <!-- Main Card -->
+      <div class="glass-card rounded-3xl w-full p-5 sm:p-8 space-y-5">
+        <!-- Player Name -->
+        <div>
+          <label for="playerNameInput" class="block text-sm font-semibold text-cyan-300 mb-2">
+            👤 ชื่อผู้เล่น (สำหรับบันทึกกระดานผู้นำ)
+          </label>
+          <input
+            id="playerNameInput"
+            type="text"
+            maxlength="24"
+            placeholder="กรอกชื่อของคุณ เช่น น้องฟ้าใส"
+            class="w-full rounded-2xl bg-slate-950/70 border-2 border-slate-700 focus:border-cyan-400 focus:outline-none px-4 py-3 text-white text-lg placeholder-slate-500 transition"
+          />
+          <p id="nameErrorMsg" class="text-rose-400 text-sm mt-1 hidden">กรุณากรอกชื่อผู้เล่นก่อนเริ่มเกม</p>
+        </div>
+
+        <!-- Mode Selector -->
+        <div>
+          <label class="block text-sm font-semibold text-cyan-300 mb-2">
+            🎮 เลือกโหมดการเล่น
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              id="modeTimeAttackBtn"
+              data-mode="time_attack"
+              class="mode-btn btn-neon text-left p-4 rounded-2xl border-2 border-cyan-400 bg-cyan-500/20 shadow-lg shadow-cyan-500/15 cursor-pointer"
+            >
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-bold text-lg text-white">⏱️ แข่งขันเวลา</span>
+                <span id="timeAttackBadge" class="text-xs px-2 py-0.5 rounded-full bg-cyan-400/25 text-cyan-200 font-semibold">60 วิ</span>
+              </div>
+              <p class="text-xs text-slate-300">ทำคะแนนให้ได้มากที่สุดภายในเวลาที่กำหนด</p>
+            </button>
+
+            <button
+              id="modeSurvivalBtn"
+              data-mode="survival"
+              class="mode-btn btn-neon text-left p-4 rounded-2xl border-2 border-slate-700 bg-slate-900/60 hover:border-purple-400/70 cursor-pointer"
+            >
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-bold text-lg text-white">🔥 เอาชีวิตรอด</span>
+                <span id="survivalBadge" class="text-xs px-2 py-0.5 rounded-full bg-purple-400/25 text-purple-200 font-semibold">10 วิ/ข้อ</span>
+              </div>
+              <p class="text-xs text-slate-300">ตอบผิดหรือหมดเวลาต่อข้อ = จบเกมทันที!</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+          <button id="startGameBtn" class="btn-neon flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-500 to-purple-600 text-white font-extrabold text-xl shadow-lg shadow-cyan-500/30 border border-cyan-300/50 cursor-pointer flex items-center justify-center gap-2">
+            <span>🚀</span>
+            <span>เริ่มเกม</span>
+          </button>
+
+          <button id="openLeaderboardBtn" class="btn-neon py-4 px-6 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold text-lg border-2 border-amber-400/50 cursor-pointer flex items-center justify-center gap-2">
+            <span>🏆</span>
+            <span>กระดานผู้นำ</span>
+          </button>
+        </div>
+
+        <!-- Current Quick Settings Summary -->
+        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-400 pt-1">
+          <span id="summaryDiff">ความยาก: ง่าย (แม่ 2-5)</span>
+          <span>•</span>
+          <span id="summarySens">ระยะสัมผัส: ปกติ</span>
+          <span>•</span>
+          <span>รองรับกล้อง & เมาส์/สัมผัส</span>
+        </div>
+      </div>
     </div>
 
-    <!-- IN-GAME HUD -->
-    <!-- Home Button (Top Left) -->
-    <button id="btn-home" onclick="confirmExitGame()" class="absolute top-4 left-4 z-50 glass-panel px-4 py-2 rounded-xl text-white font-bold hover:bg-slate-700/80 transition-all hidden flex items-center gap-2">
-        <i class="fa-solid fa-house text-brand-primary"></i> <span>หน้าหลัก</span>
+    <!-- Subtle Credit Footer -->
+    <footer class="w-full text-center mt-8 px-2">
+      <p class="text-[11px] sm:text-xs text-slate-400/75 font-light tracking-wide">
+        นายวรพันธ์ บัวผัน ครูโรงเรียนสุเหร่าคลองหนึ่ง(มานะราษฎร์บำรุง) เขตคลองสามวา กรุงเทพมหานคร
+      </p>
+    </footer>
+  </section>
+
+  <!-- ==================== GAME SCREEN ==================== -->
+  <section id="gameScreen" class="fixed inset-0 z-20 hidden bg-slate-950 overflow-hidden">
+    <!-- Fullscreen Interactive Canvas -->
+    <canvas id="gameCanvas" class="w-full h-full block"></canvas>
+
+    <!-- Top-Left Home Button -->
+    <button id="gameHomeBtn" class="btn-neon fixed top-3 left-3 sm:top-4 sm:left-4 z-40 glass-card px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-full text-white font-bold text-sm sm:text-base flex items-center gap-1.5 border border-cyan-400/50 hover:bg-slate-800/80 cursor-pointer shadow-lg">
+      <span>🏠</span>
+      <span>หน้าหลัก</span>
     </button>
 
-    <header id="game-hud" class="relative z-20 w-full px-4 pt-4 pb-1 flex justify-end items-start hidden pointer-events-none">
-        <!-- Right HUD: Mode, Timer & Score -->
-        <div class="flex flex-col gap-2 items-end">
-            <!-- Score -->
-            <div class="glass-panel px-5 py-2 rounded-2xl flex items-center gap-3 border-brand-warning/50 pointer-events-auto">
-                <div class="w-10 h-10 rounded-xl bg-brand-warning text-black flex items-center justify-center text-xl shadow-[0_0_15px_#FFDE00]">
-                    <i class="fa-solid fa-star"></i>
-                </div>
-                <div class="text-right">
-                    <span class="text-[10px] text-yellow-200 font-bold uppercase block">คะแนน</span>
-                    <span id="score-display" class="text-3xl font-black text-white leading-none">0</span>
-                </div>
-            </div>
-            
-            <!-- Timer -->
-            <div id="timer-box" class="glass-panel px-5 py-2 rounded-2xl flex items-center gap-3 border-brand-primary/50 pointer-events-auto">
-                <div class="w-10 h-10 rounded-xl bg-brand-primary text-black flex items-center justify-center text-xl shadow-[0_0_15px_#00F0FF]">
-                    <i class="fa-solid fa-clock"></i>
-                </div>
-                <div class="text-right">
-                    <span id="timer-label" class="text-[10px] text-cyan-200 font-bold uppercase block">เวลาเหลือ</span>
-                    <span id="timer-display" class="text-3xl font-black text-white leading-none">60</span>
-                </div>
-            </div>
+    <!-- Top-Right HUD (Score, Question Count, Timer) -->
+    <div class="fixed top-3 right-3 sm:top-4 sm:right-4 z-40 flex items-center gap-2 sm:gap-3">
+      <div class="glass-card px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-1.5 border-amber-400/50">
+        <span class="text-lg sm:text-xl">⭐</span>
+        <div class="leading-none">
+          <div class="text-[10px] text-amber-200/80 font-semibold">คะแนน</div>
+          <div id="hudScore" class="text-lg sm:text-2xl font-black text-amber-300">0</div>
         </div>
-    </header>
+      </div>
 
-    <!-- QUESTION BOARD (Anchored Top Center) -->
-    <div id="question-board-container" class="absolute top-28 md:top-32 left-1/2 -translate-x-1/2 z-20 w-full pointer-events-none hidden flex flex-col items-center">
-        <!-- Feedback text container -->
-        <div id="feedback-container" class="absolute -bottom-20 md:-bottom-24 text-4xl md:text-6xl font-black drop-shadow-[0_5px_15px_rgba(0,0,0,1)] transition-all z-30 opacity-0 scale-50">
-            <!-- Injected via JS -->
+      <div class="glass-card px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-1.5 border-purple-400/50">
+        <span class="text-lg sm:text-xl">📝</span>
+        <div class="leading-none">
+          <div class="text-[10px] text-purple-200/80 font-semibold">ข้อที่</div>
+          <div id="hudQuestionNum" class="text-lg sm:text-2xl font-black text-purple-200">1</div>
         </div>
+      </div>
 
-        <div id="question-card" class="relative">
-            <!-- 3X LARGER TEXT -->
-            <h2 id="question-text" class="text-7xl md:text-[9rem] font-black text-white text-stroke-massive tracking-wider">
-                10 - 5 = ?
-            </h2>
-            
-            <!-- BONUS BADGE: Tucked bottom-right, rotated 35deg, never blocks question -->
-            <div id="bonus-badge" class="absolute -bottom-6 -right-12 md:-right-20 rotate-[35deg] bg-gradient-to-r from-[#FF003C] to-[#FF9000] text-white font-black py-2 px-6 rounded-full text-sm md:text-xl shadow-[0_0_20px_#FF003C] border-2 border-white hidden animate-pulse whitespace-nowrap">
-                <i class="fa-solid fa-bolt"></i> โบนัส x2
-            </div>
+      <div class="glass-card px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-1.5 border-cyan-400/60">
+        <span class="text-lg sm:text-xl">⏱️</span>
+        <div class="leading-none">
+          <div class="text-[10px] text-cyan-200/80 font-semibold">เวลา</div>
+          <div id="hudTimer" class="text-lg sm:text-2xl font-black text-cyan-300">60</div>
         </div>
+      </div>
     </div>
 
-    <!-- START MENU -->
-    <div id="start-menu" class="absolute inset-0 z-40 bg-brand-dark flex flex-col items-center justify-center p-4">
-        <!-- Animated Background Elements -->
-        <div class="absolute inset-0 overflow-hidden pointer-events-none opacity-20">
-            <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-brand-primary rounded-full blur-[120px]"></div>
-            <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[#FF003C] rounded-full blur-[120px]"></div>
+    <!-- Center-Top Giant Math Question Box -->
+    <div class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-30 w-[90%] max-w-2xl flex justify-center pointer-events-none">
+      <div id="questionBox" class="relative glass-card rounded-3xl px-8 py-4 sm:px-14 sm:py-6 border-2 border-cyan-400/80 shadow-2xl shadow-cyan-500/20 text-center">
+        <div id="questionText" class="question-text text-5xl sm:text-7xl md:text-8xl">
+          3 + 4 = ?
         </div>
-
-        <div class="glass-panel rounded-3xl p-8 max-w-md w-full text-center shadow-2xl relative z-10 border-brand-primary animate-glow-border">
-            <div class="text-6xl mb-4 drop-shadow-[0_0_15px_#00F0FF]">🚀</div>
-            <h1 class="text-4xl md:text-5xl font-black text-white mb-2 tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-brand-primary to-blue-400">
-                ผลลบหรรษา
-            </h1>
-            <p class="text-slate-300 text-sm md:text-base font-medium mb-8">
-                เกมแตะผลลบ Real-Time ตอบคำถามโดยใช้ท่าทางมือผ่านกล้อง! แช่มือ 0.8 วินาทีเพื่อเลือกคำตอบ
-            </p>
-
-            <div class="space-y-4">
-                <input type="text" id="player-name-input" placeholder="กรอกชื่อผู้เล่น..." maxlength="20" class="w-full p-4 rounded-xl bg-slate-900 border-2 border-slate-700 text-white font-bold text-center text-lg outline-none focus:border-brand-primary transition-colors">
-                
-                <button onclick="requestStartGame()" class="w-full py-4 rounded-xl bg-brand-primary hover:bg-cyan-400 text-brand-dark font-black text-xl shadow-[0_0_20px_rgba(0,240,255,0.4)] transition-all active:scale-95">
-                    <i class="fa-solid fa-play"></i> เริ่มเล่นเกม
-                </button>
-
-                <div class="grid grid-cols-2 gap-3 pt-2">
-                    <button onclick="openTeacherModal()" class="py-3 rounded-xl bg-slate-800 border border-slate-600 hover:border-brand-primary text-white font-bold transition-all text-sm">
-                        <i class="fa-solid fa-sliders text-brand-primary"></i> ตั้งค่าโหมดครู
-                    </button>
-                    <button onclick="openLeaderboardModal()" class="py-3 rounded-xl bg-slate-800 border border-slate-600 hover:border-brand-warning text-white font-bold transition-all text-sm">
-                        <i class="fa-solid fa-trophy text-brand-warning"></i> ตารางคะแนน
-                    </button>
-                </div>
-            </div>
+        <!-- Tilted Bonus Badge (only visible during Bonus Round) -->
+        <div id="bonusBadge" class="bonus-badge hidden">
+          BONUS x2!
         </div>
-
-        <!-- Credit Footer -->
-        <div class="absolute bottom-4 text-center text-[10px] md:text-xs text-slate-500 font-medium z-10">
-            นายวรพันธ์ บัวผัน ครูโรงเรียนสุเหร่าคลองหนึ่ง(มานะราษฎร์บำรุง) เขตคลองสามวา กรุงเทพมหานคร
-        </div>
+      </div>
     </div>
 
-    <!-- TEACHER SETTINGS MODAL -->
-    <div id="teacher-modal" class="fixed inset-0 z-50 bg-brand-dark/90 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-        <div class="max-w-md w-full glass-panel rounded-3xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
-            <h3 class="text-2xl font-black text-brand-primary mb-6 border-b border-slate-700 pb-3">
-                <i class="fa-solid fa-gear"></i> ตั้งค่าโหมดครู
-            </h3>
-
-            <div class="space-y-5 text-left">
-                <!-- Mode Selection -->
-                <div>
-                    <label class="block text-sm font-bold text-slate-300 mb-2">โหมดการเล่น</label>
-                    <div class="grid grid-cols-2 gap-2">
-                        <label class="flex items-center gap-2 p-3 rounded-lg border border-brand-primary bg-brand-primary/10 cursor-pointer" id="mode-label-time">
-                            <input type="radio" name="gameMode" value="time" checked class="hidden" onchange="updateModeUI()">
-                            <i class="fa-solid fa-stopwatch text-brand-primary"></i>
-                            <span class="text-sm font-bold">แข่งขันเวลา</span>
-                        </label>
-                        <label class="flex items-center gap-2 p-3 rounded-lg border border-slate-700 bg-slate-800 cursor-pointer" id="mode-label-survival">
-                            <input type="radio" name="gameMode" value="survival" class="hidden" onchange="updateModeUI()">
-                            <i class="fa-solid fa-heart-pulse text-brand-secondary"></i>
-                            <span class="text-sm font-bold">เอาชีวิตรอด</span>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Time Configs -->
-                <div id="config-time-attack">
-                    <label class="block text-sm font-bold text-slate-300 mb-2">เวลาแข่งขันทั้งหมด (วินาที)</label>
-                    <input type="hidden" id="setting-total-time" value="60">
-                    <div class="grid grid-cols-4 gap-2">
-                        <button type="button" onclick="selectBtn(this, 'setting-total-time', '30')" class="py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-sm transition-all">30</button>
-                        <button type="button" onclick="selectBtn(this, 'setting-total-time', '60')" class="py-2 rounded-xl border border-brand-primary bg-brand-primary/20 text-white font-bold text-sm transition-all">60</button>
-                        <button type="button" onclick="selectBtn(this, 'setting-total-time', '90')" class="py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-sm transition-all">90</button>
-                        <button type="button" onclick="selectBtn(this, 'setting-total-time', '120')" class="py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-sm transition-all">120</button>
-                    </div>
-                </div>
-                <div id="config-survival" class="hidden">
-                    <label class="block text-sm font-bold text-slate-300 mb-2">เวลาต่อข้อ (วินาที)</label>
-                    <input type="hidden" id="setting-survival-time" value="10">
-                    <div class="grid grid-cols-4 gap-2">
-                        <button type="button" onclick="selectBtn(this, 'setting-survival-time', '5')" class="py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-sm transition-all">5s</button>
-                        <button type="button" onclick="selectBtn(this, 'setting-survival-time', '10')" class="py-2 rounded-xl border border-brand-primary bg-brand-primary/20 text-white font-bold text-sm transition-all">10s</button>
-                        <button type="button" onclick="selectBtn(this, 'setting-survival-time', '15')" class="py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-sm transition-all">15s</button>
-                        <button type="button" onclick="selectBtn(this, 'setting-survival-time', '20')" class="py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-sm transition-all">20s</button>
-                    </div>
-                </div>
-
-                <!-- Difficulty -->
-                <div>
-                    <label class="block text-sm font-bold text-slate-300 mb-2">ความยาก</label>
-                    <input type="hidden" id="setting-difficulty" value="medium">
-                    <div class="grid grid-cols-3 gap-2">
-                        <button type="button" onclick="selectBtn(this, 'setting-difficulty', 'easy')" class="py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-sm transition-all">ง่าย</button>
-                        <button type="button" onclick="selectBtn(this, 'setting-difficulty', 'medium')" class="py-2 rounded-xl border border-brand-primary bg-brand-primary/20 text-white font-bold text-sm transition-all">ปานกลาง</button>
-                        <button type="button" onclick="selectBtn(this, 'setting-difficulty', 'hard')" class="py-2 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 font-bold text-sm transition-all">ยาก</button>
-                    </div>
-                    <div class="flex justify-between text-[10px] text-slate-400 mt-1 px-1">
-                        <span>(เลข 1-10)</span>
-                        <span>(เลข 11-30)</span>
-                        <span>(เลข 31-99)</span>
-                    </div>
-                </div>
-
-                <!-- Sensitivity -->
-                <div>
-                    <label class="block text-sm font-bold text-slate-300 mb-1">ระยะสัมผัสลูกโป่ง (Sensitivity)</label>
-                    <input type="range" id="setting-sensitivity" min="50" max="120" value="85" class="w-full accent-brand-primary">
-                    <div class="flex justify-between text-[10px] text-slate-400">
-                        <span>แตะยาก (แม่นยำ)</span>
-                        <span>แตะง่าย (วงกว้าง)</span>
-                    </div>
-                </div>
-
-                <!-- Bubble Color -->
-                <div>
-                    <label class="block text-sm font-bold text-slate-300 mb-2">สีลูกโป่งคำตอบ</label>
-                    <input type="color" id="setting-color" value="#00F0FF" class="w-16 h-10 rounded bg-transparent border-0 cursor-pointer">
-                </div>
-            </div>
-
-            <div class="mt-6 flex gap-3">
-                <button onclick="closeTeacherModal()" class="flex-1 py-3 rounded-xl bg-slate-700 text-white font-bold">ยกเลิก</button>
-                <button onclick="saveTeacherSettings()" class="flex-1 py-3 rounded-xl bg-brand-primary text-black font-black">บันทึก</button>
-            </div>
-        </div>
+    <!-- Camera Status / Fallback Hint -->
+    <div id="cameraStatusBadge" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 glass-card px-4 py-1.5 rounded-full text-xs sm:text-sm text-cyan-200 flex items-center gap-2 pointer-events-none">
+      <span id="cameraDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+      <span id="cameraStatusText">กำลังเปิดกล้องและโหลด AI ตรวจจับมือ...</span>
     </div>
 
-    <!-- LEADERBOARD MODAL -->
-    <div id="leaderboard-modal" class="fixed inset-0 z-50 bg-brand-dark/90 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-        <div class="max-w-md w-full glass-panel rounded-3xl p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
-            <div class="flex justify-between items-center mb-4 border-b border-slate-700 pb-3">
-                <h3 class="text-2xl font-black text-brand-warning">
-                    <i class="fa-solid fa-trophy"></i> Top 10 กระดานผู้นำ
-                </h3>
-                <button onclick="closeLeaderboardModal()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <div class="overflow-y-auto custom-scrollbar flex-1 pr-2">
-                <table class="w-full text-left border-collapse text-sm">
-                    <thead>
-                        <tr class="text-slate-400 border-b border-slate-700/50">
-                            <th class="py-2 px-1 text-center w-10">อันดับ</th>
-                            <th class="py-2 px-1">ชื่อ</th>
-                            <th class="py-2 px-1 text-center">โหมด</th>
-                            <th class="py-2 px-1 text-center">คะแนน</th>
-                        </tr>
-                    </thead>
-                    <tbody id="leaderboard-list" class="text-white font-medium">
-                        <!-- Populated by JS -->
-                    </tbody>
-                </table>
-            </div>
-            
-            <div class="mt-4 pt-3 border-t border-slate-700 text-center">
-                <button onclick="clearLeaderboard()" class="text-xs text-brand-secondary hover:underline">ล้างข้อมูลทั้งหมด</button>
-            </div>
+    <!-- Cooldown Overlay ("⏳ เตรียมตัว...") -->
+    <div id="cooldownOverlay" class="fixed inset-0 z-30 hidden items-center justify-center pointer-events-none">
+      <div class="glass-card rounded-3xl px-8 py-5 border-2 border-slate-400/60 shadow-2xl text-center">
+        <div class="text-3xl sm:text-5xl font-black text-slate-100 drop-shadow">
+          ⏳ เตรียมตัว...
         </div>
-    </div>
-
-    <!-- GAME OVER MODAL -->
-    <div id="results-modal" class="fixed inset-0 z-50 bg-brand-dark/95 backdrop-blur-md flex items-center justify-center p-4 hidden">
-        <div class="max-w-md w-full glass-panel rounded-3xl p-8 text-center border-brand-warning shadow-[0_0_30px_rgba(255,222,0,0.3)]">
-            <h2 id="result-title" class="text-4xl font-black text-white mb-2">จบเกม!</h2>
-            <p id="result-reason" class="text-brand-secondary font-bold text-sm mb-6">หมดเวลาการแข่งขัน</p>
-
-            <div class="grid grid-cols-3 gap-3 mb-8">
-                <div class="bg-slate-900/80 p-3 rounded-2xl border border-brand-warning/30">
-                    <div class="text-2xl mb-1">🏆</div>
-                    <div id="res-score" class="text-3xl font-black text-brand-warning">0</div>
-                    <div class="text-[10px] text-slate-400 mt-1">คะแนนรวม</div>
-                </div>
-                <div class="bg-slate-900/80 p-3 rounded-2xl border border-brand-primary/30">
-                    <div class="text-2xl mb-1">🏃</div>
-                    <div id="res-taps" class="text-2xl font-black text-brand-primary mt-1">0</div>
-                    <div class="text-[10px] text-slate-400 mt-1">แตะสำเร็จ</div>
-                </div>
-                <div class="bg-slate-900/80 p-3 rounded-2xl border border-[#00FF66]/30">
-                    <div class="text-2xl mb-1">⚡</div>
-                    <div id="res-avg-time" class="text-2xl font-black text-[#00FF66] mt-1">0s</div>
-                    <div class="text-[10px] text-slate-400 mt-1">เวลาเฉลี่ย/ข้อ</div>
-                </div>
-            </div>
-
-            <div class="flex flex-col gap-3">
-                <button onclick="requestStartGame()" class="w-full py-4 rounded-xl bg-brand-primary text-black font-black text-lg">
-                    <i class="fa-solid fa-rotate-right"></i> เล่นอีกครั้ง
-                </button>
-                <button onclick="returnToMain()" class="w-full py-3 rounded-xl bg-slate-800 text-white font-bold">
-                    <i class="fa-solid fa-house"></i> กลับหน้าหลัก
-                </button>
-            </div>
+        <div id="feedbackSubText" class="text-lg sm:text-2xl font-bold mt-2 text-emerald-300">
+          ถูกต้อง! +1
         </div>
+      </div>
     </div>
+  </section>
 
-    <script>
-        let gameState = {
-            isPlaying: false,
-            playerName: '',
-            score: 0,
-            successfulTaps: 0,
-            questionsPlayed: 0,
-            
-            // Settings
-            gameMode: 'time', // 'time' or 'survival'
-            timeLimitTotal: 60,
-            timeLimitPerQuestion: 10,
-            difficulty: 'medium',
-            sensitivity: 85,
-            baseColor: '#00F0FF',
-            
-            // Runtime Data
-            timeLeft: 0,
-            timerInterval: null,
-            gameStartTime: 0,
-            questionStartTime: 0,
-            
-            isCooldown: false, // 1s cool down after answer
-            isBonusRound: false,
-            
-            currentQuestion: null,
-            hands: []
-        };
+  <!-- ==================== GAME OVER MODAL ==================== -->
+  <div id="gameOverModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="glass-card neon-border-purple rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center space-y-6">
+      <div>
+        <div class="text-sm font-semibold uppercase tracking-wider text-amber-300 mb-1">สรุปผลการเล่น</div>
+        <h2 id="gameOverTitle" class="text-4xl sm:text-5xl font-black text-white">จบเกมแล้ว!</h2>
+        <p id="gameOverPlayer" class="text-cyan-300 text-lg font-semibold mt-1">ผู้เล่น: -</p>
+      </div>
 
-        // DOM Elements
-        const webcamEl = document.getElementById('webcam');
-        const canvasEl = document.getElementById('game-canvas');
-        const ctx = canvasEl.getContext('2d');
-        const questionText = document.getElementById('question-text');
-        
-        let detector = null;
-        let lastFrameTime = performance.now();
+      <!-- 3 Big Stat Cards -->
+      <div class="grid grid-cols-3 gap-3 sm:gap-4">
+        <div class="rounded-2xl bg-slate-900/80 border border-amber-400/40 p-3 sm:p-4">
+          <div class="text-3xl sm:text-4xl mb-1">🏆</div>
+          <div id="statTotalScore" class="text-2xl sm:text-3xl font-black text-amber-300">0</div>
+          <div class="text-[11px] sm:text-xs text-slate-300 mt-1">คะแนนรวม</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-emerald-400/40 p-3 sm:p-4">
+          <div class="text-3xl sm:text-4xl mb-1">🏃</div>
+          <div id="statCorrectHits" class="text-2xl sm:text-3xl font-black text-emerald-300">0</div>
+          <div class="text-[11px] sm:text-xs text-slate-300 mt-1">แตะสำเร็จ (ครั้ง)</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-cyan-400/40 p-3 sm:p-4">
+          <div class="text-3xl sm:text-4xl mb-1">⚡</div>
+          <div id="statAvgTime" class="text-2xl sm:text-3xl font-black text-cyan-300">0.0s</div>
+          <div class="text-[11px] sm:text-xs text-slate-300 mt-1">เวลาเฉลี่ย/ครั้ง</div>
+        </div>
+      </div>
 
-        let synths = {};
-        
-        async function initAudio() {
-            await Tone.start();
-            if(Object.keys(synths).length > 0) return; // Already init
+      <div class="flex flex-col sm:flex-row gap-3 pt-2">
+        <button id="playAgainBtn" class="btn-neon flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-purple-600 text-white font-bold text-lg cursor-pointer">
+          🔄 เล่นอีกครั้ง
+        </button>
+        <button id="gameOverHomeBtn" class="btn-neon flex-1 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg border border-slate-600 cursor-pointer">
+          🏠 กลับหน้าหลัก
+        </button>
+      </div>
+    </div>
+  </div>
 
-            // Correct Sound
-            synths.correct = new Tone.PolySynth(Tone.Synth, {
-                oscillator: { type: 'triangle' },
-                envelope: { attack: 0.05, decay: 0.1, sustain: 0.3, release: 1 }
-            }).toDestination();
+  <!-- ==================== TEACHER SETTINGS MODAL ==================== -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="glass-card neon-border-purple rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+        <h3 class="text-2xl font-bold text-white flex items-center gap-2">
+          <span>⚙️</span>
+          <span>ตั้งค่าครูผู้สอน</span>
+        </h3>
+        <button id="closeSettingsBtn" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer">✕</button>
+      </div>
 
-            // Wrong Sound
-            synths.wrong = new Tone.Synth({
-                oscillator: { type: 'sawtooth' },
-                envelope: { attack: 0.1, decay: 0.2, sustain: 0.2, release: 0.5 }
-            }).toDestination();
-            synths.wrong.volume.value = -5;
+      <!-- Difficulty -->
+      <div>
+        <label class="block text-sm font-semibold text-cyan-300 mb-2">📚 ความยากง่าย</label>
+        <div class="grid grid-cols-2 gap-3">
+          <button id="diffEasyBtn" class="diff-btn py-2.5 px-4 rounded-xl border-2 border-cyan-400 bg-cyan-500/20 text-white font-bold cursor-pointer">
+            ง่าย (แม่ 2-5)
+          </button>
+          <button id="diffHardBtn" class="diff-btn py-2.5 px-4 rounded-xl border-2 border-slate-700 bg-slate-900/60 text-slate-300 font-bold cursor-pointer">
+            ยาก (แม่ 6-12)
+          </button>
+        </div>
+      </div>
 
-            // Electricity/Hover Sound
-            synths.hover = new Tone.NoiseSynth({
-                noise: { type: 'pink' },
-                envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }
-            }).toDestination();
-            synths.hover.volume.value = -15;
+      <!-- Sensitivity / Hit Radius -->
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <label for="sensitivitySlider" class="text-sm font-semibold text-cyan-300">🎯 ระยะสัมผัสลูกโป่ง (Sensitivity)</label>
+          <span id="sensitivityValueLabel" class="text-xs font-bold text-amber-300">ปกติ (1.0x)</span>
+        </div>
+        <input id="sensitivitySlider" type="range" min="0.7" max="1.6" step="0.1" value="1.0" class="w-full h-2 rounded-lg cursor-pointer" />
+        <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+          <span>แตะยาก (รัศมีแคบ)</span>
+          <span>แตะง่าย (รัศมีกว้าง)</span>
+        </div>
+      </div>
 
-            // Bonus Sound
-            synths.bonus = new Tone.PolySynth(Tone.Synth).toDestination();
-            synths.bonus.volume.value = -5;
+      <!-- Balloon Color Theme -->
+      <div>
+        <label class="block text-sm font-semibold text-cyan-300 mb-2">🎨 สีของคำตอบ (ลูกโป่ง)</label>
+        <div class="flex flex-wrap gap-2.5 items-center">
+          <button class="color-preset w-9 h-9 rounded-full border-2 border-white shadow-md cursor-pointer" data-color="#06b6d4" style="background:#06b6d4;" title="Cyan"></button>
+          <button class="color-preset w-9 h-9 rounded-full border-2 border-transparent shadow-md cursor-pointer" data-color="#a855f7" style="background:#a855f7;" title="Purple"></button>
+          <button class="color-preset w-9 h-9 rounded-full border-2 border-transparent shadow-md cursor-pointer" data-color="#f43f5e" style="background:#f43f5e;" title="Rose"></button>
+          <button class="color-preset w-9 h-9 rounded-full border-2 border-transparent shadow-md cursor-pointer" data-color="#10b981" style="background:#10b981;" title="Emerald"></button>
+          <button class="color-preset w-9 h-9 rounded-full border-2 border-transparent shadow-md cursor-pointer" data-color="#f59e0b" style="background:#f59e0b;" title="Amber"></button>
+          <div class="flex items-center gap-2 ml-1">
+            <input id="customColorPicker" type="color" value="#06b6d4" class="w-9 h-9 rounded-lg bg-transparent border-0 cursor-pointer" />
+            <span class="text-xs text-slate-400">กำหนดเอง</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Time Attack Timer -->
+      <div>
+        <label class="block text-sm font-semibold text-cyan-300 mb-2">⏱️ เวลาโหมดแข่งขันเวลา (ทั้งหมด)</label>
+        <div class="grid grid-cols-4 gap-2">
+          <button class="ta-time-btn py-2 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-bold text-sm cursor-pointer" data-time="30">30 วิ</button>
+          <button class="ta-time-btn py-2 rounded-xl border border-cyan-400 bg-cyan-500/25 text-white font-bold text-sm cursor-pointer" data-time="60">60 วิ</button>
+          <button class="ta-time-btn py-2 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-bold text-sm cursor-pointer" data-time="90">90 วิ</button>
+          <button class="ta-time-btn py-2 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-bold text-sm cursor-pointer" data-time="120">120 วิ</button>
+        </div>
+      </div>
+
+      <!-- Survival Timer -->
+      <div>
+        <label class="block text-sm font-semibold text-cyan-300 mb-2">🔥 เวลาโหมดเอาชีวิตรอด (ต่อข้อ)</label>
+        <div class="grid grid-cols-4 gap-2">
+          <button class="sv-time-btn py-2 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-bold text-sm cursor-pointer" data-time="5">5 วิ</button>
+          <button class="sv-time-btn py-2 rounded-xl border border-purple-400 bg-purple-500/25 text-white font-bold text-sm cursor-pointer" data-time="10">10 วิ</button>
+          <button class="sv-time-btn py-2 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-bold text-sm cursor-pointer" data-time="15">15 วิ</button>
+          <button class="sv-time-btn py-2 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-bold text-sm cursor-pointer" data-time="20">20 วิ</button>
+        </div>
+      </div>
+
+      <button id="saveSettingsBtn" class="btn-neon w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-purple-600 text-white font-bold text-lg cursor-pointer">
+        บันทึกการตั้งค่า
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== LEADERBOARD MODAL ==================== -->
+  <div id="leaderboardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="glass-card rounded-3xl max-w-2xl w-full p-6 sm:p-7 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+        <h3 class="text-2xl font-bold text-amber-300 flex items-center gap-2">
+          <span>🏆</span>
+          <span>กระดานผู้นำ (Top 10)</span>
+        </h3>
+        <button id="closeLeaderboardBtn" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="overflow-y-auto flex-1">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="text-xs text-slate-400 border-b border-slate-700">
+              <th class="py-2 px-2">อันดับ</th>
+              <th class="py-2 px-2">ชื่อผู้เล่น</th>
+              <th class="py-2 px-2 text-center">คะแนน</th>
+              <th class="py-2 px-2 hidden sm:table-cell">โหมด</th>
+              <th class="py-2 px-2 text-right">วันที่</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardBody" class="divide-y divide-slate-800 text-sm sm:text-base">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+        <div id="leaderboardEmpty" class="text-center py-10 text-slate-400 hidden">
+          ยังไม่มีประวัติการเล่น มาเป็นคนแรกกันเถอะ!
+        </div>
+      </div>
+
+      <div class="flex justify-between items-center pt-2 border-t border-slate-700/80">
+        <button id="clearLeaderboardBtn" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 border border-rose-500/40 text-sm font-semibold cursor-pointer">
+          🗑️ ล้างประวัติ
+        </button>
+        <button id="closeLeaderboardBtn2" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm cursor-pointer">
+          ปิด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal (No native alert/confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+    <div class="glass-card rounded-2xl max-w-sm w-full p-6 text-center space-y-4 border-rose-400/50">
+      <div class="text-4xl">⚠️</div>
+      <p id="confirmMessage" class="text-white text-lg font-semibold">ต้องการล้างประวัติทั้งหมดหรือไม่?</p>
+      <div class="flex gap-3">
+        <button id="confirmCancelBtn" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold cursor-pointer">ยกเลิก</button>
+        <button id="confirmOkBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. SOUND ENGINE (Tone.js)
+     *************************************************************************/
+    const Sound = {
+      initialized: false,
+      synth: null,
+      zapOsc: null,
+      zapGain: null,
+      async init() {
+        try {
+          if (this.initialized) return;
+          await Tone.start();
+          this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+          this.synth.volume.value = -6;
+
+          this.zapGain = new Tone.Gain(0).toDestination();
+          this.zapOsc = new Tone.Oscillator({ type: 'sawtooth', frequency: 140 }).connect(this.zapGain);
+          this.zapOsc.start();
+          this.initialized = true;
+        } catch (err) {
+          console.warn('Tone.js init skipped:', err);
         }
+      },
+      setChargeLevel(level) {
+        if (!this.initialized || !this.zapOsc || !this.zapGain) return;
+        try {
+          const clamped = Math.max(0, Math.min(1, level));
+          if (clamped <= 0.01) {
+            this.zapGain.gain.rampTo(0, 0.05);
+          } else {
+            this.zapOsc.frequency.rampTo(160 + clamped * 540, 0.06);
+            this.zapGain.gain.rampTo(0.06 + clamped * 0.06, 0.05);
+          }
+        } catch (e) {}
+      },
+      playCorrect(isBonus = false) {
+        if (!this.initialized) return;
+        try {
+          const now = Tone.now();
+          if (isBonus) {
+            this.synth.triggerAttackRelease('C5', '16n', now);
+            this.synth.triggerAttackRelease('E5', '16n', now + 0.08);
+            this.synth.triggerAttackRelease('G5', '16n', now + 0.16);
+            this.synth.triggerAttackRelease('C6', '8n', now + 0.24);
+          } else {
+            this.synth.triggerAttackRelease('E5', '16n', now);
+            this.synth.triggerAttackRelease('A5', '8n', now + 0.09);
+          }
+        } catch (e) {}
+      },
+      playWrong() {
+        if (!this.initialized) return;
+        try {
+          const now = Tone.now();
+          this.synth.triggerAttackRelease('G2', '8n', now);
+          this.synth.triggerAttackRelease('F#2', '4n', now + 0.12);
+        } catch (e) {}
+      },
+      playBonusStart() {
+        if (!this.initialized) return;
+        try {
+          const now = Tone.now();
+          ['G4', 'B4', 'D5', 'G5'].forEach((n, i) => {
+            this.synth.triggerAttackRelease(n, '16n', now + i * 0.08);
+          });
+        } catch (e) {}
+      },
+      playTick() {
+        if (!this.initialized) return;
+        try {
+          this.synth.triggerAttackRelease('C6', '32n');
+        } catch (e) {}
+      }
+    };
 
-        function playSound(type) {
-            if(!synths[type]) return;
-            const now = Tone.now();
-            if (type === 'correct') {
-                synths.correct.triggerAttackRelease(["C5", "E5", "G5"], "8n", now);
-            } else if (type === 'wrong') {
-                synths.wrong.triggerAttackRelease("C3", "4n", now);
-            } else if (type === 'hover') {
-                // Throttle hover sound to prevent distortion
-                if (!gameState.lastHoverSound || Date.now() - gameState.lastHoverSound > 80) {
-                    synths.hover.triggerAttackRelease("16n", now);
-                    gameState.lastHoverSound = Date.now();
-                }
-            } else if (type === 'bonus') {
-                synths.bonus.triggerAttackRelease(["G4", "C5", "E5", "G5"], "4n", now);
+    /*************************************************************************
+     * 2. SETTINGS & STATE
+     *************************************************************************/
+    const STORAGE_KEY_LB = 'math_fun_leaderboard_v1';
+    const STORAGE_KEY_SETTINGS = 'math_fun_settings_v1';
+
+    const defaultSettings = {
+      difficulty: 'easy',        // 'easy' (2-5) | 'hard' (6-12)
+      sensitivity: 1.0,          // 0.7 to 1.6
+      balloonColor: '#06b6d4',   // hex color
+      timeAttackDuration: 60,    // 30, 60, 90, 120
+      survivalPerQuestion: 10    // 5, 10, 15, 20
+    };
+
+    let settings = loadSettings();
+    let selectedMode = 'time_attack'; // 'time_attack' | 'survival'
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
+        return raw ? { ...defaultSettings, ...JSON.parse(raw) } : { ...defaultSettings };
+      } catch {
+        return { ...defaultSettings };
+      }
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+      } catch {}
+    }
+
+    // Game runtime state
+    const game = {
+      active: false,
+      inCooldown: false,
+      cooldownEnd: 0,
+      playerName: '',
+      score: 0,
+      questionNumber: 0,
+      correctHits: 0,
+      responseTimes: [],
+      questionStartTime: 0,
+      isBonus: false,
+      timeLeft: 60,
+      lastWholeSecond: 60,
+      currentAnswer: 0,
+      balloons: [],
+      hoveredBalloonIndex: -1,
+      hoverDuration: 0,
+      hoverThreshold: 800, // 0.8 seconds
+      lastFrameTime: 0,
+      timerAccumulator: 0,
+      pointers: [], // Active hand/mouse points in canvas coordinates
+      mousePointer: null,
+      cameraActive: false
+    };
+
+    /*************************************************************************
+     * 3. DOM REFERENCES
+     *************************************************************************/
+    const homeScreen = document.getElementById('homeScreen');
+    const gameScreen = document.getElementById('gameScreen');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const videoEl = document.getElementById('webcamVideo');
+
+    const playerNameInput = document.getElementById('playerNameInput');
+    const nameErrorMsg = document.getElementById('nameErrorMsg');
+    const hudScore = document.getElementById('hudScore');
+    const hudQuestionNum = document.getElementById('hudQuestionNum');
+    const hudTimer = document.getElementById('hudTimer');
+    const questionText = document.getElementById('questionText');
+    const bonusBadge = document.getElementById('bonusBadge');
+    const cooldownOverlay = document.getElementById('cooldownOverlay');
+    const feedbackSubText = document.getElementById('feedbackSubText');
+    const cameraDot = document.getElementById('cameraDot');
+    const cameraStatusText = document.getElementById('cameraStatusText');
+
+    // Modals
+    const settingsModal = document.getElementById('settingsModal');
+    const leaderboardModal = document.getElementById('leaderboardModal');
+    const gameOverModal = document.getElementById('gameOverModal');
+    const confirmModal = document.getElementById('confirmModal');
+
+    /*************************************************************************
+     * 4. CANVAS RESIZE HANDLING
+     *************************************************************************/
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      if (game.active && game.balloons.length > 0) {
+        layoutBalloons();
+      }
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    /*************************************************************************
+     * 5. MEDIAPIPE POSE & WEBCAM MIRROR SETUP
+     *************************************************************************/
+    let poseInstance = null;
+    let cameraInstance = null;
+    let poseHands = []; // Normalized {x, y, label} from MediaPipe (already mirrored!)
+
+    function initMediaPipe() {
+      if (cameraInstance) return; // Already running
+      if (typeof Pose === 'undefined' || typeof Camera === 'undefined') {
+        setCameraStatus('error', 'ไม่พบไลบรารี AI — ใช้เมาส์หรือแตะหน้าจอเล่นแทนได้ทันที');
+        return;
+      }
+
+      try {
+        poseInstance = new Pose({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+        });
+
+        poseInstance.setOptions({
+          modelComplexity: 1,
+          smoothLandmarks: true,
+          enableSegmentation: false,
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+
+        poseInstance.onResults((results) => {
+          poseHands = [];
+          if (!results.poseLandmarks) return;
+          const lm = results.poseLandmarks;
+
+          // Landmark 15 = left wrist, 16 = right wrist
+          // Mirror Fix: flip x horizontally (1 - lm.x) so left/right matches real life 100%
+          [15, 16].forEach((idx, i) => {
+            const p = lm[idx];
+            if (p && (p.visibility === undefined || p.visibility > 0.45)) {
+              poseHands.push({
+                x: (1 - p.x) * canvas.width,
+                y: p.y * canvas.height,
+                label: i === 0 ? 'ซ้าย' : 'ขวา'
+              });
             }
-        }
+          });
+        });
 
-        async function setupCamera() {
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-                    audio: false
-                });
-                webcamEl.srcObject = stream;
-                return new Promise(resolve => {
-                    webcamEl.onloadedmetadata = () => {
-                        webcamEl.play();
-                        resolve(true);
-                    };
-                });
-            } catch (e) {
-                alert('ไม่สามารถเข้าถึงกล้องได้ กรุณาอนุญาตการใช้งานกล้อง');
-                return false;
+        cameraInstance = new Camera(videoEl, {
+          onFrame: async () => {
+            if (poseInstance && game.active) {
+              await poseInstance.send({ image: videoEl });
             }
+          },
+          width: 1280,
+          height: 720
+        });
+
+        cameraInstance.start()
+          .then(() => {
+            game.cameraActive = true;
+            setCameraStatus('ok', 'กล้องพร้อมใช้งาน (Mirror 100%) — ยกมือแตะลูกโป่งค้างไว้ 0.8 วินาที');
+          })
+          .catch((err) => {
+            console.warn('Camera permission denied or unavailable:', err);
+            game.cameraActive = false;
+            setCameraStatus('warn', 'ไม่สามารถเปิดกล้องได้ — ใช้เมาส์หรือนิ้วแตะเล่นแทนได้ทันที');
+          });
+      } catch (err) {
+        console.warn('MediaPipe error:', err);
+        setCameraStatus('warn', 'โหมดสำรอง: ใช้เมาส์หรือนิ้วแตะลูกโป่งค้างไว้ 0.8 วินาที');
+      }
+    }
+
+    function setCameraStatus(type, text) {
+      cameraStatusText.textContent = text;
+      cameraDot.className = 'w-2.5 h-2.5 rounded-full ' + (
+        type === 'ok' ? 'bg-emerald-400' :
+        type === 'warn' ? 'bg-amber-400' : 'bg-rose-400'
+      );
+    }
+
+    // Mouse / Touch Fallback so it works anywhere without camera
+    function updateMousePos(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      game.mousePointer = {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+        label: 'Pointer'
+      };
+    }
+    canvas.addEventListener('mousemove', (e) => updateMousePos(e.clientX, e.clientY));
+    canvas.addEventListener('mousedown', (e) => updateMousePos(e.clientX, e.clientY));
+    canvas.addEventListener('mouseleave', () => { game.mousePointer = null; });
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches[0]) updateMousePos(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches[0]) updateMousePos(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    canvas.addEventListener('touchend', () => { game.mousePointer = null; });
+
+    /*************************************************************************
+     * 6. QUESTION & BALLOON GENERATION
+     *************************************************************************/
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generateQuestion() {
+      game.questionNumber += 1;
+      hudQuestionNum.textContent = game.questionNumber;
+
+      // Every 10th question triggers Bonus Round!
+      game.isBonus = (game.questionNumber % 10 === 0);
+
+      let a, b;
+      if (game.isBonus) {
+        // Bonus: addition with 2-digit numbers, 10s limit, +2 points
+        a = randInt(10, 49);
+        b = randInt(10, 49);
+        game.timeLeft = 10;
+        game.lastWholeSecond = 10;
+        bonusBadge.classList.remove('hidden');
+        Sound.playBonusStart();
+      } else {
+        bonusBadge.classList.add('hidden');
+        if (settings.difficulty === 'easy') {
+          a = randInt(2, 5);
+          b = randInt(2, 5);
+        } else {
+          a = randInt(6, 12);
+          b = randInt(6, 12);
+        }
+        if (selectedMode === 'survival') {
+          game.timeLeft = settings.survivalPerQuestion;
+          game.lastWholeSecond = game.timeLeft;
+        }
+      }
+
+      game.currentAnswer = a + b;
+      questionText.textContent = `${a} + ${b} = ?`;
+
+      // Build 4 options (1 correct, 3 distractors)
+      const options = new Set([game.currentAnswer]);
+      while (options.size < 4) {
+        const offset = randInt(1, 6) * (Math.random() < 0.5 ? 1 : -1);
+        const candidate = game.currentAnswer + offset;
+        if (candidate > 0 && candidate !== game.currentAnswer) {
+          options.add(candidate);
+        }
+      }
+
+      const shuffled = Array.from(options).sort(() => Math.random() - 0.5);
+      game.balloons = shuffled.map((val, idx) => ({
+        value: val,
+        isCorrect: val === game.currentAnswer,
+        baseX: 0,
+        baseY: 0,
+        x: 0,
+        y: 0,
+        radius: 56,
+        phase: Math.random() * Math.PI * 2,
+        speed: 1.4 + Math.random() * 0.7,
+        index: idx
+      }));
+
+      layoutBalloons();
+      game.questionStartTime = performance.now();
+      game.hoveredBalloonIndex = -1;
+      game.hoverDuration = 0;
+      Sound.setChargeLevel(0);
+    }
+
+    function layoutBalloons() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const isCompact = w < 640;
+
+      // Raised closer to middle (~64% vertical height) so students reach easily
+      const centerY = h * 0.64;
+      const baseRadius = isCompact
+        ? Math.max(40, Math.min(54, w * 0.115))
+        : Math.max(54, Math.min(72, w * 0.055));
+
+      const spread = isCompact ? w * 0.86 : Math.min(w * 0.82, 980);
+      const startX = (w - spread) / 2;
+      const step = spread / 3;
+
+      game.balloons.forEach((b, i) => {
+        b.radius = baseRadius;
+        b.baseX = startX + step * i;
+        // Slight alternating wave height for clear separation
+        b.baseY = centerY + (i % 2 === 0 ? -14 : 18);
+        b.x = b.baseX;
+        b.y = b.baseY;
+      });
+    }
+
+    /*************************************************************************
+     * 7. GAME FLOW CONTROLS
+     *************************************************************************/
+    async function startGame() {
+      const name = playerNameInput.value.trim();
+      if (!name) {
+        nameErrorMsg.classList.remove('hidden');
+        playerNameInput.focus();
+        return;
+      }
+      nameErrorMsg.classList.add('hidden');
+
+      await Sound.init();
+
+      game.playerName = name;
+      game.score = 0;
+      game.questionNumber = 0;
+      game.correctHits = 0;
+      game.responseTimes = [];
+      game.inCooldown = false;
+      game.active = true;
+      game.timerAccumulator = 0;
+      game.timeLeft = selectedMode === 'time_attack'
+        ? settings.timeAttackDuration
+        : settings.survivalPerQuestion;
+      game.lastWholeSecond = Math.ceil(game.timeLeft);
+
+      hudScore.textContent = '0';
+      hudTimer.textContent = game.lastWholeSecond;
+      cooldownOverlay.classList.add('hidden');
+      cooldownOverlay.classList.remove('flex');
+      gameOverModal.classList.add('hidden');
+      gameOverModal.classList.remove('flex');
+
+      homeScreen.classList.add('hidden');
+      gameScreen.classList.remove('hidden');
+      resizeCanvas();
+
+      generateQuestion();
+      initMediaPipe();
+
+      game.lastFrameTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function returnHome() {
+      game.active = false;
+      Sound.setChargeLevel(0);
+      gameScreen.classList.add('hidden');
+      gameOverModal.classList.add('hidden');
+      gameOverModal.classList.remove('flex');
+      homeScreen.classList.remove('hidden');
+    }
+
+    function triggerAnswer(balloon) {
+      if (!game.active || game.inCooldown) return;
+      Sound.setChargeLevel(0);
+
+      const elapsedSec = Math.max(0.1, (performance.now() - game.questionStartTime) / 1000);
+
+      if (balloon.isCorrect) {
+        const pts = game.isBonus ? 2 : 1;
+        game.score += pts;
+        game.correctHits += 1;
+        game.responseTimes.push(elapsedSec);
+        Sound.playCorrect(game.isBonus);
+        feedbackSubText.textContent = game.isBonus ? `โบนัสสุดยอด! +${pts}` : `ถูกต้อง! +${pts}`;
+        feedbackSubText.className = 'text-lg sm:text-2xl font-bold mt-2 text-emerald-300';
+      } else {
+        game.score -= 1;
+        Sound.playWrong();
+        feedbackSubText.textContent = `ยังไม่ถูกนะ! -1`;
+        feedbackSubText.className = 'text-lg sm:text-2xl font-bold mt-2 text-rose-400';
+
+        if (selectedMode === 'survival' && !game.isBonus) {
+          hudScore.textContent = game.score;
+          endGame('ตอบผิดในโหมดเอาชีวิตรอด!');
+          return;
+        }
+      }
+
+      hudScore.textContent = game.score;
+
+      // Start 1.0s cooldown so students can lower hands
+      game.inCooldown = true;
+      game.cooldownEnd = performance.now() + 1000;
+      game.hoveredBalloonIndex = -1;
+      game.hoverDuration = 0;
+      cooldownOverlay.classList.remove('hidden');
+      cooldownOverlay.classList.add('flex');
+    }
+
+    function endGame(reasonTitle = 'จบเกมแล้ว!') {
+      game.active = false;
+      Sound.setChargeLevel(0);
+      cooldownOverlay.classList.add('hidden');
+      cooldownOverlay.classList.remove('flex');
+
+      const avgTime = game.responseTimes.length > 0
+        ? (game.responseTimes.reduce((a, b) => a + b, 0) / game.responseTimes.length)
+        : 0;
+
+      document.getElementById('gameOverTitle').textContent = reasonTitle;
+      document.getElementById('gameOverPlayer').textContent = `ผู้เล่น: ${game.playerName}`;
+      document.getElementById('statTotalScore').textContent = game.score;
+      document.getElementById('statCorrectHits').textContent = game.correctHits;
+      document.getElementById('statAvgTime').textContent = `${avgTime.toFixed(1)}s`;
+
+      saveLeaderboardEntry({
+        name: game.playerName,
+        score: game.score,
+        mode: selectedMode === 'time_attack' ? 'แข่งขันเวลา' : 'เอาชีวิตรอด',
+        date: new Date().toLocaleDateString('th-TH', { day: '2-digit', month: '2-digit', year: '2-digit' })
+      });
+
+      gameOverModal.classList.remove('hidden');
+      gameOverModal.classList.add('flex');
+    }
+
+    /*************************************************************************
+     * 8. RENDERING & MAIN LOOP
+     *************************************************************************/
+    function drawLightningRing(cx, cy, radius, progress) {
+      // Background ring
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 12, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      // Progress arc
+      const startAngle = -Math.PI / 2;
+      const endAngle = startAngle + Math.PI * 2 * progress;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 12, startAngle, endAngle);
+      ctx.strokeStyle = progress > 0.7 ? '#fbbf24' : '#22d3ee';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 18;
+      ctx.stroke();
+
+      // Crackling animated lightning bolts around perimeter
+      const boltCount = 3 + Math.floor(progress * 4);
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#facc15';
+      ctx.shadowBlur = 12;
+
+      for (let i = 0; i < boltCount; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const rInner = radius - 2;
+        const rOuter = radius + 24 + Math.random() * 14;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(angle) * rInner, cy + Math.sin(angle) * rInner);
+        const midAngle = angle + (Math.random() - 0.5) * 0.35;
+        const rMid = (rInner + rOuter) / 2;
+        ctx.lineTo(cx + Math.cos(midAngle) * rMid, cy + Math.sin(midAngle) * rMid);
+        ctx.lineTo(cx + Math.cos(angle + (Math.random() - 0.5) * 0.2) * rOuter, cy + Math.sin(angle + (Math.random() - 0.5) * 0.2) * rOuter);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawBalloon(b, isHovered, progress) {
+      const fillCol = game.inCooldown
+        ? '#64748b'
+        : (game.isBonus ? '#f59e0b' : settings.balloonColor);
+
+      ctx.save();
+
+      // Balloon string
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y + b.radius);
+      ctx.quadraticCurveTo(b.x + Math.sin(b.phase * 2) * 10, b.y + b.radius + 32, b.x, b.y + b.radius + 64);
+      ctx.strokeStyle = game.inCooldown ? 'rgba(148,163,184,0.4)' : 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Balloon body with glow
+      ctx.shadowColor = game.inCooldown ? 'transparent' : fillCol;
+      ctx.shadowBlur = isHovered ? 32 : 16;
+
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(
+        b.x - b.radius * 0.3,
+        b.y - b.radius * 0.35,
+        b.radius * 0.1,
+        b.x,
+        b.y,
+        b.radius
+      );
+      if (game.inCooldown) {
+        grad.addColorStop(0, '#94a3b8');
+        grad.addColorStop(1, '#475569');
+      } else {
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.28, fillCol);
+        grad.addColorStop(1, '#0f172a');
+      }
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.lineWidth = isHovered ? 5 : 3.5;
+      ctx.strokeStyle = isHovered ? '#fef08a' : 'rgba(255,255,255,0.85)';
+      ctx.stroke();
+
+      // Answer number text
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.round(b.radius * 0.72)}px Kanit, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(String(b.value), b.x, b.y + 2);
+      ctx.fillText(String(b.value), b.x, b.y + 2);
+
+      // Hover progress ring & lightning
+      if (isHovered && !game.inCooldown && progress > 0) {
+        drawLightningRing(b.x, b.y, b.radius, progress);
+      }
+
+      ctx.restore();
+    }
+
+    function gameLoop(now) {
+      if (!game.active) return;
+
+      const dt = Math.min(0.1, (now - game.lastFrameTime) / 1000);
+      game.lastFrameTime = now;
+
+      // 1. Clear & Draw Mirrored Webcam Feed
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (game.cameraActive && videoEl.readyState >= 2) {
+        ctx.save();
+        // 100% Mirror Fix: scale(-1, 1)
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+
+        // Subtle dark tint overlay for crisp contrast
+        ctx.fillStyle = 'rgba(5, 8, 22, 0.35)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else {
+        // Space fallback background
+        const bgGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        bgGrad.addColorStop(0, '#070b1a');
+        bgGrad.addColorStop(1, '#181033');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      // 2. Cooldown Handling (1.0s)
+      if (game.inCooldown) {
+        if (now >= game.cooldownEnd) {
+          game.inCooldown = false;
+          cooldownOverlay.classList.add('hidden');
+          cooldownOverlay.classList.remove('flex');
+          generateQuestion();
+        }
+      } else {
+        // 3. Countdown Timer
+        game.timeLeft -= dt;
+        const whole = Math.max(0, Math.ceil(game.timeLeft));
+        if (whole !== game.lastWholeSecond) {
+          game.lastWholeSecond = whole;
+          hudTimer.textContent = whole;
+          if (whole <= 5 && whole > 0) Sound.playTick();
         }
 
-        async function initAI() {
-            if (detector) return true;
-            const model = poseDetection.SupportedModels.MoveNet;
-            const config = { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING };
-            detector = await poseDetection.createDetector(model, config);
-            return true;
+        if (game.timeLeft <= 0) {
+          if (game.isBonus) {
+            // Bonus expired -> move to next question cleanly
+            game.inCooldown = true;
+            game.cooldownEnd = now + 900;
+            feedbackSubText.textContent = 'หมดเวลาโบนัส!';
+            feedbackSubText.className = 'text-lg sm:text-2xl font-bold mt-2 text-amber-300';
+            cooldownOverlay.classList.remove('hidden');
+            cooldownOverlay.classList.add('flex');
+          } else {
+            endGame('หมดเวลาแล้ว!');
+            return;
+          }
         }
+      }
 
-        // Resize Canvas
-        function resize() {
-            canvasEl.width = window.innerWidth;
-            canvasEl.height = window.innerHeight;
-            if(gameState.currentQuestion && !gameState.isCooldown) generateBubbles(); 
-        }
-        window.addEventListener('resize', resize);
-        resize();
+      // 4. Combine active pointers (MediaPipe hands + mouse/touch fallback)
+      const activePointers = [...poseHands];
+      if (game.mousePointer) activePointers.push(game.mousePointer);
 
-        function generateQuestion() {
-            gameState.questionsPlayed++;
-            
-            // Check Bonus Round (Every 10th question)
-            gameState.isBonusRound = (gameState.questionsPlayed % 10 === 0 && gameState.questionsPlayed > 0);
-            
-            let num1, num2, num3;
-            let correctAns;
-            
-            if (gameState.isBonusRound) {
-                // Bonus Round: ลบ 3 จำนวน
-                let maxA = gameState.difficulty === 'easy' ? 10 : 
-                           gameState.difficulty === 'medium' ? 20 : 50;
-                           
-                num1 = Math.floor(Math.random() * (maxA - 2)) + 3; // ตัวตั้งอย่างน้อยคือ 3
-                num2 = Math.floor(Math.random() * (num1 - 2)) + 1; // ตัวลบตัวแรก (เหลือพื้นที่ให้ตัวที่สอง)
-                num3 = Math.floor(Math.random() * (num1 - num2)) + 1; // ตัวลบตัวที่สอง (รับประกันผลลัพธ์ >= 0)
-                
-                correctAns = num1 - num2 - num3;
-                questionText.innerText = `${num1} - ${num2} - ${num3} = ?`;
-                
-                document.getElementById('bonus-badge').classList.remove('hidden');
-                playSound('bonus');
-                
-                if(gameState.gameMode === 'survival') gameState.timeLeft = 10;
-                
-            } else {
-                document.getElementById('bonus-badge').classList.add('hidden');
-                
-                let maxVal = gameState.difficulty === 'easy' ? 10 : 
-                             gameState.difficulty === 'medium' ? 30 : 99;
-                             
-                num1 = Math.floor(Math.random() * (maxVal - 2)) + 3; // อย่างน้อยคือ 3
-                num2 = Math.floor(Math.random() * (num1 - 1)) + 1; // 1 ถึง num1-1
-                
-                correctAns = num1 - num2;
-                questionText.innerText = `${num1} - ${num2} = ?`;
-                
-                if(gameState.gameMode === 'survival') gameState.timeLeft = gameState.timeLimitPerQuestion;
+      // 5. Animate Balloons & Check Hover Collision
+      let currentHoverIdx = -1;
+      for (let i = 0; i < game.balloons.length; i++) {
+        const b = game.balloons[i];
+        b.phase += dt * b.speed;
+        b.y = b.baseY + Math.sin(b.phase) * 12;
+
+        if (!game.inCooldown) {
+          const hitRadius = b.radius * settings.sensitivity;
+          for (const p of activePointers) {
+            const dx = p.x - b.x;
+            const dy = p.y - b.y;
+            if (Math.hypot(dx, dy) <= hitRadius) {
+              currentHoverIdx = i;
+              break;
             }
-            
-            // Distractors
-            let options = new Set([correctAns]);
-            while(options.size < 4) {
-                let offset = Math.floor(Math.random() * 5) + 1;
-                let isAdd = Math.random() > 0.5;
-                let wrong = isAdd ? correctAns + offset : correctAns - offset;
-                if (wrong >= 0) options.add(wrong);
-            }
-            
-            let optsArr = Array.from(options).sort(() => Math.random() - 0.5);
-            
-            gameState.currentQuestion = {
-                num1, num2, correctAns,
-                options: optsArr,
-                bubbles: []
-            };
-            
-            gameState.questionStartTime = Date.now();
-            
-            generateBubbles();
-            updateHUD();
+          }
         }
+      }
 
-        function generateBubbles() {
-            if(!gameState.currentQuestion) return;
-            const w = canvasEl.width;
-            const h = canvasEl.height;
-            const count = 4;
-            const spacing = w / (count + 1);
-            
-            // Y position: approx 65% of screen height (lower middle)
-            const yPos = h * 0.65; 
-            const radius = Math.min(w * 0.12, 100); // Responsive size
-            
-            gameState.currentQuestion.bubbles = gameState.currentQuestion.options.map((val, i) => {
-                return {
-                    val: val,
-                    isCorrect: val === gameState.currentQuestion.correctAns,
-                    x: spacing * (i + 1),
-                    y: yPos,
-                    radius: radius,
-                    hoverTime: 0, // Time accumulated in ms
-                    floatOffset: Math.random() * Math.PI * 2
-                };
-            });
+      // 6. Update Hover Charge (0.8s)
+      if (!game.inCooldown && currentHoverIdx !== -1) {
+        if (game.hoveredBalloonIndex === currentHoverIdx) {
+          game.hoverDuration += dt * 1000;
+        } else {
+          game.hoveredBalloonIndex = currentHoverIdx;
+          game.hoverDuration = dt * 1000;
         }
+        const progress = Math.min(1, game.hoverDuration / game.hoverThreshold);
+        Sound.setChargeLevel(progress);
 
-        async function renderLoop() {
-            if (!gameState.isPlaying) return;
-            
-            const now = performance.now();
-            const dt = now - lastFrameTime;
-            lastFrameTime = now;
-
-            ctx.save();
-            ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-
-            // 1. Draw Camera (Mirrored)
-            if (webcamEl.readyState === 4) {
-                ctx.translate(canvasEl.width, 0);
-                ctx.scale(-1, 1);
-                ctx.drawImage(webcamEl, 0, 0, canvasEl.width, canvasEl.height);
-                ctx.restore();
-            } else {
-                ctx.restore();
-            }
-
-            // Dark overlay
-            ctx.fillStyle = 'rgba(11, 15, 25, 0.4)';
-            ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
-
-            // 2. Pose Detection
-            let detectedHands = [];
-            if (detector && webcamEl.readyState === 4 && !gameState.isCooldown) {
-                try {
-                    const poses = await detector.estimatePoses(webcamEl);
-                    if (poses.length > 0) {
-                        const kp = poses[0].keypoints;
-                        const left = kp.find(k => k.name === 'left_wrist');
-                        const right = kp.find(k => k.name === 'right_wrist');
-                        
-                        [left, right].forEach(w => {
-                            if (w && w.score > 0.3) {
-                                // Mirror mapping
-                                const sx = canvasEl.width - (w.x / webcamEl.videoWidth * canvasEl.width);
-                                const sy = w.y / webcamEl.videoHeight * canvasEl.height;
-                                detectedHands.push({x: sx, y: sy});
-                            }
-                        });
-                        drawSkeleton(kp);
-                    }
-                } catch(e){}
-            }
-            
-            // 3. Process Bubbles
-            if(gameState.currentQuestion && gameState.currentQuestion.bubbles) {
-                const time = Date.now() * 0.002;
-                let anyHovering = false;
-
-                gameState.currentQuestion.bubbles.forEach(bubble => {
-                    // Floating animation
-                    const floatY = bubble.y + Math.sin(time + bubble.floatOffset) * 10;
-                    
-                    let isHovered = false;
-                    let activeHand = null;
-
-                    if(!gameState.isCooldown) {
-                        detectedHands.forEach(hand => {
-                            const dist = Math.hypot(hand.x - bubble.x, hand.y - floatY);
-                            if (dist < gameState.sensitivity) {
-                                isHovered = true;
-                                activeHand = hand;
-                                anyHovering = true;
-                            }
-                        });
-                    }
-
-                    // Hover logic (0.8s hold required)
-                    if (isHovered) {
-                        bubble.hoverTime += dt;
-                        drawElectricity(activeHand.x, activeHand.y, bubble.x, floatY);
-                        playSound('hover');
-                        
-                        if (bubble.hoverTime >= 800) { // 800ms = 0.8s
-                            handleAnswer(bubble.isCorrect);
-                            bubble.hoverTime = 0;
-                        }
-                    } else {
-                        bubble.hoverTime = Math.max(0, bubble.hoverTime - dt * 2); // Decay
-                    }
-
-                    drawBubble(bubble.x, floatY, bubble.radius, bubble.val, bubble.hoverTime, gameState.isCooldown);
-                });
-            }
-
-            // 4. Draw Hand Pointers
-            detectedHands.forEach(h => drawHandMarker(h.x, h.y));
-
-            requestAnimationFrame(renderLoop);
+        if (game.hoverDuration >= game.hoverThreshold) {
+          triggerAnswer(game.balloons[currentHoverIdx]);
         }
+      } else {
+        game.hoveredBalloonIndex = -1;
+        game.hoverDuration = 0;
+        Sound.setChargeLevel(0);
+      }
 
-        function drawElectricity(hx, hy, bx, by) {
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(hx, hy);
-            
-            // Jagged line
-            const segments = 5;
-            for(let i=1; i<=segments; i++) {
-                const ratio = i / segments;
-                const px = hx + (bx - hx) * ratio + (Math.random() - 0.5) * 40;
-                const py = hy + (by - hy) * ratio + (Math.random() - 0.5) * 40;
-                ctx.lineTo(px, py);
-            }
-            
-            ctx.strokeStyle = '#00F0FF';
-            ctx.lineWidth = 4;
-            ctx.shadowColor = '#00F0FF';
-            ctx.shadowBlur = 15;
-            ctx.stroke();
-            
-            // Inner white core
-            ctx.strokeStyle = '#FFF';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.restore();
-        }
+      // 7. Draw Balloons
+      game.balloons.forEach((b, idx) => {
+        const isHov = idx === game.hoveredBalloonIndex;
+        const prog = isHov ? Math.min(1, game.hoverDuration / game.hoverThreshold) : 0;
+        drawBalloon(b, isHov, prog);
+      });
 
-        function drawSkeleton(keypoints) {
-            ctx.fillStyle = 'rgba(0, 240, 255, 0.5)';
-            keypoints.forEach(kp => {
-                if (kp.score > 0.4) {
-                    const sx = canvasEl.width - (kp.x / webcamEl.videoWidth * canvasEl.width);
-                    const sy = kp.y / webcamEl.videoHeight * canvasEl.height;
-                    ctx.beginPath();
-                    ctx.arc(sx, sy, 5, 0, Math.PI*2);
-                    ctx.fill();
-                }
-            });
-        }
+      // 8. Draw Hand Trackers
+      activePointers.forEach((p) => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 18, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.35)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#22d3ee';
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 15;
+        ctx.stroke();
 
-        function drawBubble(x, y, radius, val, hoverTime, isCooldown) {
-            ctx.save();
-            
-            const progress = hoverTime / 800; // 0 to 1
-            const baseColor = isCooldown ? '#64748B' : gameState.baseColor; // Gray if cooldown
-            
-            // Hover Charge Ring
-            if (progress > 0 && !isCooldown) {
-                ctx.beginPath();
-                ctx.arc(x, y, radius + 15, -Math.PI/2, (-Math.PI/2) + (Math.PI*2 * progress));
-                ctx.strokeStyle = '#FFDE00';
-                ctx.lineWidth = 8;
-                ctx.lineCap = 'round';
-                ctx.shadowColor = '#FFDE00';
-                ctx.shadowBlur = 15;
-                ctx.stroke();
-            }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.restore();
+      });
 
-            // Base bubble
-            ctx.beginPath();
-            ctx.arc(x, y, radius, 0, Math.PI*2);
-            ctx.fillStyle = isCooldown ? 'rgba(30, 41, 59, 0.9)' : 'rgba(26, 35, 58, 0.9)';
-            ctx.fill();
-            
-            ctx.lineWidth = progress > 0 ? 6 : 3;
-            ctx.strokeStyle = baseColor;
-            if(!isCooldown) {
-                ctx.shadowColor = baseColor;
-                ctx.shadowBlur = progress > 0 ? 30 : 10;
-            }
-            ctx.stroke();
+      requestAnimationFrame(gameLoop);
+    }
 
-            // Text
-            ctx.shadowBlur = 0;
-            ctx.font = `900 ${Math.floor(radius * 0.9)}px 'Prompt'`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            
-            // Massive outline for bubble text too
-            ctx.strokeStyle = '#000';
-            ctx.lineWidth = Math.floor(radius * 0.15);
-            ctx.lineJoin = 'round';
-            ctx.strokeText(val, x, y);
-            
-            ctx.fillStyle = isCooldown ? '#94A3B8' : '#FFF';
-            ctx.fillText(val, x, y);
+    /*************************************************************************
+     * 9. LEADERBOARD (LocalStorage)
+     *************************************************************************/
+    function getLeaderboard() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_LB);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
 
-            ctx.restore();
-        }
+    function saveLeaderboardEntry(entry) {
+      const list = getLeaderboard();
+      list.push(entry);
+      list.sort((a, b) => b.score - a.score);
+      const top10 = list.slice(0, 10);
+      try {
+        localStorage.setItem(STORAGE_KEY_LB, JSON.stringify(top10));
+      } catch {}
+    }
 
-        function drawHandMarker(x, y) {
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(x, y, 15, 0, Math.PI*2);
-            ctx.fillStyle = 'rgba(255, 0, 60, 0.8)';
-            ctx.shadowColor = '#FF003C';
-            ctx.shadowBlur = 15;
-            ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = '#FFF';
-            ctx.stroke();
-            ctx.restore();
-        }
+    function renderLeaderboard() {
+      const list = getLeaderboard();
+      const tbody = document.getElementById('leaderboardBody');
+      const emptyEl = document.getElementById('leaderboardEmpty');
+      tbody.innerHTML = '';
 
-        function handleAnswer(isCorrect) {
-            if(gameState.isCooldown) return;
-            gameState.isCooldown = true;
-            
-            const fbc = document.getElementById('feedback-container');
-            
-            if (isCorrect) {
-                gameState.successfulTaps++;
-                const pts = gameState.isBonusRound ? 2 : 1;
-                gameState.score += pts;
-                playSound('correct');
-                
-                fbc.innerHTML = `<span class="text-[#00FF66]">✅ ถูกต้อง! (+${pts})</span>`;
-                confetti({ particleCount: 80, spread: 70, origin: { y: 0.8 } });
-            } else {
-                gameState.score = Math.max(0, gameState.score - 1); // No negative score
-                playSound('wrong');
-                
-                fbc.innerHTML = `<span class="text-[#FF003C]">❌ ผิด! (-1)</span>`;
-                
-                // Survival mode instant death on wrong answer
-                if(gameState.gameMode === 'survival') {
-                    setTimeout(() => endGame("ตอบผิดในโหมดเอาชีวิตรอด!"), 1000);
-                    showFeedbackEffect(fbc);
-                    return;
-                }
-            }
-            
-            updateHUD();
-            showFeedbackEffect(fbc);
+      if (list.length === 0) {
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
 
-            // 1 Second Cooldown phase before next question
-            questionText.innerText = "⏳ เตรียมตัว...";
-            questionText.classList.remove('text-stroke-massive');
-            questionText.classList.add('text-5xl', 'text-slate-400', 'text-stroke-none');
+      const medals = ['🥇', '🥈', '🥉'];
+      list.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/50 transition';
+        tr.innerHTML = `
+          <td class="py-2.5 px-2 font-bold text-lg">${medals[idx] || idx + 1}</td>
+          <td class="py-2.5 px-2 font-semibold text-white truncate max-w-[140px]">${escapeHtml(row.name)}</td>
+          <td class="py-2.5 px-2 text-center font-black text-amber-300">${row.score}</td>
+          <td class="py-2.5 px-2 hidden sm:table-cell text-xs text-cyan-200">${escapeHtml(row.mode)}</td>
+          <td class="py-2.5 px-2 text-right text-xs text-slate-400">${escapeHtml(row.date)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
 
-            setTimeout(() => {
-                gameState.isCooldown = false;
-                questionText.classList.add('text-stroke-massive');
-                questionText.classList.remove('text-5xl', 'text-slate-400', 'text-stroke-none');
-                generateQuestion();
-            }, 1000);
-        }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
 
-        function showFeedbackEffect(el) {
-            el.classList.remove('opacity-0', 'scale-50');
-            el.classList.add('opacity-100', 'scale-100', 'animate-bounce');
-            setTimeout(() => {
-                el.classList.add('opacity-0', 'scale-50');
-                el.classList.remove('opacity-100', 'scale-100', 'animate-bounce');
-            }, 900);
-        }
+    /*************************************************************************
+     * 10. UI & EVENT BINDINGS
+     *************************************************************************/
+    function syncHomeBadges() {
+      document.getElementById('timeAttackBadge').textContent = `${settings.timeAttackDuration} วิ`;
+      document.getElementById('survivalBadge').textContent = `${settings.survivalPerQuestion} วิ/ข้อ`;
+      document.getElementById('summaryDiff').textContent =
+        settings.difficulty === 'easy' ? 'ความยาก: ง่าย (แม่ 2-5)' : 'ความยาก: ยาก (แม่ 6-12)';
+      const sensText = settings.sensitivity <= 0.85 ? 'แตะยาก' : (settings.sensitivity >= 1.25 ? 'แตะง่าย' : 'ปกติ');
+      document.getElementById('summarySens').textContent = `ระยะสัมผัส: ${sensText}`;
+    }
 
-        function timerTick() {
-            if (!gameState.isPlaying || gameState.isCooldown) return;
-            
-            gameState.timeLeft--;
-            updateHUD();
+    function syncSettingsModalUI() {
+      document.getElementById('diffEasyBtn').className = settings.difficulty === 'easy'
+        ? 'diff-btn py-2.5 px-4 rounded-xl border-2 border-cyan-400 bg-cyan-500/20 text-white font-bold cursor-pointer'
+        : 'diff-btn py-2.5 px-4 rounded-xl border-2 border-slate-700 bg-slate-900/60 text-slate-300 font-bold cursor-pointer';
+      document.getElementById('diffHardBtn').className = settings.difficulty === 'hard'
+        ? 'diff-btn py-2.5 px-4 rounded-xl border-2 border-purple-400 bg-purple-500/20 text-white font-bold cursor-pointer'
+        : 'diff-btn py-2.5 px-4 rounded-xl border-2 border-slate-700 bg-slate-900/60 text-slate-300 font-bold cursor-pointer';
 
-            if (gameState.timeLeft <= 5) {
-                document.getElementById('timer-box').classList.replace('border-brand-primary/50', 'border-brand-secondary');
-                document.getElementById('timer-box').classList.add('animate-pulse');
-            } else {
-                document.getElementById('timer-box').classList.replace('border-brand-secondary', 'border-brand-primary/50');
-                document.getElementById('timer-box').classList.remove('animate-pulse');
-            }
+      const slider = document.getElementById('sensitivitySlider');
+      slider.value = settings.sensitivity;
+      document.getElementById('sensitivityValueLabel').textContent = `${settings.sensitivity.toFixed(1)}x`;
 
-            if (gameState.timeLeft <= 0) {
-                endGame(gameState.gameMode === 'survival' ? "หมดเวลาตอบคำถาม!" : "หมดเวลาการแข่งขัน!");
-            }
-        }
+      document.getElementById('customColorPicker').value = settings.balloonColor;
+      document.querySelectorAll('.color-preset').forEach((btn) => {
+        btn.style.borderColor = btn.dataset.color.toLowerCase() === settings.balloonColor.toLowerCase()
+          ? '#ffffff' : 'transparent';
+      });
 
-        function updateHUD() {
-            document.getElementById('score-display').innerText = gameState.score;
-            document.getElementById('timer-display').innerText = gameState.timeLeft;
-            document.getElementById('timer-label').innerText = gameState.gameMode === 'time' ? 'เวลาเหลือ' : 'เวลาข้อนี้';
-        }
+      document.querySelectorAll('.ta-time-btn').forEach((btn) => {
+        const active = Number(btn.dataset.time) === settings.timeAttackDuration;
+        btn.className = active
+          ? 'ta-time-btn py-2 rounded-xl border border-cyan-400 bg-cyan-500/25 text-white font-bold text-sm cursor-pointer'
+          : 'ta-time-btn py-2 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-bold text-sm cursor-pointer';
+      });
 
-        async function requestStartGame() {
-            const name = document.getElementById('player-name-input').value.trim();
-            if(!name) {
-                alert('กรุณากรอกชื่อผู้เล่นก่อนเริ่มเกม!');
-                document.getElementById('player-name-input').focus();
-                return;
-            }
-            gameState.playerName = name;
-            
-            await initAudio();
-            
-            document.getElementById('start-menu').classList.add('hidden');
-            document.getElementById('results-modal').classList.add('hidden');
-            document.getElementById('game-hud').classList.remove('hidden');
-            document.getElementById('question-board-container').classList.remove('hidden');
-            document.getElementById('btn-home').classList.remove('hidden');
-            webcamEl.classList.remove('hidden');
+      document.querySelectorAll('.sv-time-btn').forEach((btn) => {
+        const active = Number(btn.dataset.time) === settings.survivalPerQuestion;
+        btn.className = active
+          ? 'sv-time-btn py-2 rounded-xl border border-purple-400 bg-purple-500/25 text-white font-bold text-sm cursor-pointer'
+          : 'sv-time-btn py-2 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-bold text-sm cursor-pointer';
+      });
+    }
 
-            // Apply Settings
-            gameState.gameMode = document.querySelector('input[name="gameMode"]:checked').value;
-            gameState.timeLimitTotal = parseInt(document.getElementById('setting-total-time').value);
-            gameState.timeLimitPerQuestion = parseInt(document.getElementById('setting-survival-time').value);
-            gameState.difficulty = document.getElementById('setting-difficulty').value;
-            gameState.sensitivity = parseInt(document.getElementById('setting-sensitivity').value);
-            gameState.baseColor = document.getElementById('setting-color').value;
+    // Mode Selection
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedMode = btn.dataset.mode;
+        document.getElementById('modeTimeAttackBtn').className = selectedMode === 'time_attack'
+          ? 'mode-btn btn-neon text-left p-4 rounded-2xl border-2 border-cyan-400 bg-cyan-500/20 shadow-lg shadow-cyan-500/15 cursor-pointer'
+          : 'mode-btn btn-neon text-left p-4 rounded-2xl border-2 border-slate-700 bg-slate-900/60 hover:border-cyan-400/70 cursor-pointer';
+        document.getElementById('modeSurvivalBtn').className = selectedMode === 'survival'
+          ? 'mode-btn btn-neon text-left p-4 rounded-2xl border-2 border-purple-400 bg-purple-500/20 shadow-lg shadow-purple-500/15 cursor-pointer'
+          : 'mode-btn btn-neon text-left p-4 rounded-2xl border-2 border-slate-700 bg-slate-900/60 hover:border-purple-400/70 cursor-pointer';
+      });
+    });
 
-            // Reset States
-            gameState.isPlaying = true;
-            gameState.isCooldown = false;
-            gameState.score = 0;
-            gameState.successfulTaps = 0;
-            gameState.questionsPlayed = 0;
-            gameState.timeLeft = gameState.gameMode === 'time' ? gameState.timeLimitTotal : gameState.timeLimitPerQuestion;
-            gameState.gameStartTime = Date.now();
-            
-            updateHUD();
-            
-            await setupCamera();
-            await initAI();
-            
-            generateQuestion();
-            
-            if (gameState.timerInterval) clearInterval(gameState.timerInterval);
-            gameState.timerInterval = setInterval(timerTick, 1000);
-            
-            lastFrameTime = performance.now();
-            requestAnimationFrame(renderLoop);
-        }
+    // Main buttons
+    document.getElementById('startGameBtn').addEventListener('click', startGame);
+    document.getElementById('gameHomeBtn').addEventListener('click', returnHome);
+    document.getElementById('playAgainBtn').addEventListener('click', startGame);
+    document.getElementById('gameOverHomeBtn').addEventListener('click', returnHome);
 
-        function endGame(reasonStr) {
-            gameState.isPlaying = false;
-            clearInterval(gameState.timerInterval);
-            
-            const totalSecs = Math.floor((Date.now() - gameState.gameStartTime) / 1000);
-            const avg = gameState.successfulTaps > 0 ? (totalSecs / gameState.successfulTaps).toFixed(1) : 0;
-            
-            document.getElementById('result-reason').innerText = reasonStr;
-            document.getElementById('res-score').innerText = gameState.score;
-            document.getElementById('res-taps').innerText = gameState.successfulTaps;
-            document.getElementById('res-avg-time').innerText = `${avg}s`;
-            
-            document.getElementById('results-modal').classList.remove('hidden');
-            document.getElementById('btn-home').classList.add('hidden');
-            
-            saveScore();
-        }
+    // Settings modal
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      syncSettingsModalUI();
+      settingsModal.classList.remove('hidden');
+      settingsModal.classList.add('flex');
+    });
+    const closeSettings = () => {
+      settingsModal.classList.add('hidden');
+      settingsModal.classList.remove('flex');
+    };
+    document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      saveSettings();
+      syncHomeBadges();
+      closeSettings();
+    });
 
-        function confirmExitGame() {
-            if(confirm("ต้องการออกจากเกมและกลับสู่หน้าหลักหรือไม่? (คะแนนจะไม่ถูกบันทึก)")) {
-                returnToMain();
-            }
-        }
+    document.getElementById('diffEasyBtn').addEventListener('click', () => {
+      settings.difficulty = 'easy';
+      syncSettingsModalUI();
+    });
+    document.getElementById('diffHardBtn').addEventListener('click', () => {
+      settings.difficulty = 'hard';
+      syncSettingsModalUI();
+    });
+    document.getElementById('sensitivitySlider').addEventListener('input', (e) => {
+      settings.sensitivity = parseFloat(e.target.value);
+      document.getElementById('sensitivityValueLabel').textContent = `${settings.sensitivity.toFixed(1)}x`;
+    });
+    document.querySelectorAll('.color-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        settings.balloonColor = btn.dataset.color;
+        syncSettingsModalUI();
+      });
+    });
+    document.getElementById('customColorPicker').addEventListener('input', (e) => {
+      settings.balloonColor = e.target.value;
+      syncSettingsModalUI();
+    });
+    document.querySelectorAll('.ta-time-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        settings.timeAttackDuration = Number(btn.dataset.time);
+        syncSettingsModalUI();
+      });
+    });
+    document.querySelectorAll('.sv-time-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        settings.survivalPerQuestion = Number(btn.dataset.time);
+        syncSettingsModalUI();
+      });
+    });
 
-        function returnToMain() {
-            gameState.isPlaying = false;
-            clearInterval(gameState.timerInterval);
-            document.getElementById('game-hud').classList.add('hidden');
-            document.getElementById('question-board-container').classList.add('hidden');
-            document.getElementById('btn-home').classList.add('hidden');
-            document.getElementById('results-modal').classList.add('hidden');
-            document.getElementById('start-menu').classList.remove('hidden');
-        }
+    // Leaderboard modal
+    document.getElementById('openLeaderboardBtn').addEventListener('click', () => {
+      renderLeaderboard();
+      leaderboardModal.classList.remove('hidden');
+      leaderboardModal.classList.add('flex');
+    });
+    const closeLb = () => {
+      leaderboardModal.classList.add('hidden');
+      leaderboardModal.classList.remove('flex');
+    };
+    document.getElementById('closeLeaderboardBtn').addEventListener('click', closeLb);
+    document.getElementById('closeLeaderboardBtn2').addEventListener('click', closeLb);
 
-        function openTeacherModal() { document.getElementById('teacher-modal').classList.remove('hidden'); }
-        function closeTeacherModal() { document.getElementById('teacher-modal').classList.add('hidden'); }
-        
-        function updateModeUI() {
-            const mode = document.querySelector('input[name="gameMode"]:checked').value;
-            const timeAtkBox = document.getElementById('config-time-attack');
-            const survBox = document.getElementById('config-survival');
-            const lblTime = document.getElementById('mode-label-time');
-            const lblSurv = document.getElementById('mode-label-survival');
+    // Clear leaderboard with custom confirm modal
+    document.getElementById('clearLeaderboardBtn').addEventListener('click', () => {
+      confirmModal.classList.remove('hidden');
+      confirmModal.classList.add('flex');
+    });
+    document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+    });
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY_LB);
+      renderLeaderboard();
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+    });
 
-            if (mode === 'time') {
-                timeAtkBox.classList.remove('hidden');
-                survBox.classList.add('hidden');
-                lblTime.classList.replace('border-slate-700', 'border-brand-primary');
-                lblTime.classList.replace('bg-slate-800', 'bg-brand-primary/10');
-                lblSurv.classList.replace('border-brand-secondary', 'border-slate-700');
-                lblSurv.classList.replace('bg-brand-secondary/10', 'bg-slate-800');
-            } else {
-                timeAtkBox.classList.add('hidden');
-                survBox.classList.remove('hidden');
-                lblSurv.classList.replace('border-slate-700', 'border-brand-secondary');
-                lblSurv.classList.replace('bg-slate-800', 'bg-brand-secondary/10');
-                lblTime.classList.replace('border-brand-primary', 'border-slate-700');
-                lblTime.classList.replace('bg-brand-primary/10', 'bg-slate-800');
-            }
-        }
-
-        function saveTeacherSettings() {
-            alert('บันทึกการตั้งค่าเรียบร้อยแล้ว');
-            closeTeacherModal();
-        }
-
-        function saveScore() {
-            if(gameState.score <= 0) return; // Don't save 0 scores
-            
-            const record = {
-                name: gameState.playerName,
-                score: gameState.score,
-                mode: gameState.gameMode === 'time' ? 'เวลา' : 'เอาชีวิตรอด',
-                date: new Date().toLocaleDateString('th-TH', { month: 'short', day: 'numeric' })
-            };
-            
-            let board = JSON.parse(localStorage.getItem('ผลลบหรรษา_leaderboard') || '[]');
-            board.push(record);
-            board.sort((a, b) => b.score - a.score);
-            board = board.slice(0, 10);
-            localStorage.setItem('ผลลบหรรษา_leaderboard', JSON.stringify(board));
-        }
-
-        function openLeaderboardModal() {
-            const list = document.getElementById('leaderboard-list');
-            list.innerHTML = '';
-            
-            const board = JSON.parse(localStorage.getItem('ผลลบหรรษา_leaderboard') || '[]');
-            
-            if(board.length === 0) {
-                list.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-slate-500">ยังไม่มีประวัติการเล่น</td></tr>`;
-            } else {
-                board.forEach((b, i) => {
-                    const badge = i===0 ? '🥇' : i===1 ? '🥈' : i===2 ? '🥉' : `#${i+1}`;
-                    list.innerHTML += `
-                        <tr class="border-b border-slate-700/50 hover:bg-slate-800/50">
-                            <td class="py-2 px-1 text-center font-bold text-brand-warning">${badge}</td>
-                            <td class="py-2 px-1 text-white">${b.name}</td>
-                            <td class="py-2 px-1 text-center text-xs text-slate-400">${b.mode}</td>
-                            <td class="py-2 px-1 text-center font-black text-brand-primary">${b.score}</td>
-                        </tr>
-                    `;
-                });
-            }
-            document.getElementById('leaderboard-modal').classList.remove('hidden');
-        }
-
-        function closeLeaderboardModal() {
-            document.getElementById('leaderboard-modal').classList.add('hidden');
-        }
-
-        function clearLeaderboard() {
-            if(confirm('ต้องการล้างข้อมูลกระดานผู้นำทั้งหมดหรือไม่?')) {
-                localStorage.removeItem('ผลลบหรรษา_leaderboard');
-                openLeaderboardModal();
-            }
-        }
-
-        // --- Helper สำหรับอัปเดตสถานะปุ่มกดในโหมดตั้งค่า ---
-        function selectBtn(btn, inputId, value) {
-            document.getElementById(inputId).value = value;
-            const siblings = btn.parentElement.children;
-            for(let i = 0; i < siblings.length; i++) {
-                siblings[i].classList.remove('border-brand-primary', 'bg-brand-primary/20', 'text-white');
-                siblings[i].classList.add('border-slate-700', 'bg-slate-800', 'text-slate-300');
-            }
-            btn.classList.remove('border-slate-700', 'bg-slate-800', 'text-slate-300');
-            btn.classList.add('border-brand-primary', 'bg-brand-primary/20', 'text-white');
-        }
-    </script>
+    // Initial sync
+    syncHomeBadges();
+  </script>
 </body>
 </html>
