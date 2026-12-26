@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ผลลบหรรษา - เกมแตะผลบวก Real-Time</title>
+  <title>ผลลบหรรษา - เกมแตะผลลบ Real-Time</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -183,7 +183,7 @@
           ผลลบหรรษา
         </h1>
         <p class="text-slate-200 text-base sm:text-xl font-medium max-w-lg mx-auto">
-          เกมแตะผลบวก Real-Time ตอบคำถามโดยใช้ท่าทางมือผ่านกล้อง!
+          เกมแตะผลลบ Real-Time ตอบคำถามโดยใช้ท่าทางมือผ่านกล้อง!
         </p>
       </div>
 
@@ -310,7 +310,7 @@
     <div class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-30 w-[90%] max-w-2xl flex justify-center pointer-events-none">
       <div id="questionBox" class="relative glass-card rounded-3xl px-8 py-4 sm:px-14 sm:py-6 border-2 border-cyan-400/80 shadow-2xl shadow-cyan-500/20 text-center">
         <div id="questionText" class="question-text text-5xl sm:text-7xl md:text-8xl">
-          3 + 4 = ?
+          9 - 4 = ?
         </div>
         <!-- Tilted Bonus Badge (only visible during Bonus Round) -->
         <div id="bonusBadge" class="bonus-badge hidden">
@@ -802,9 +802,9 @@
 
       let a, b;
       if (game.isBonus) {
-        // Bonus: addition with 2-digit numbers, 10s limit, +2 points
-        a = randInt(10, 49);
+        // Bonus: subtraction with 2-digit numbers, 10s limit, +2 points (no negative result)
         b = randInt(10, 49);
+        a = randInt(b + 1, 99);
         game.timeLeft = 10;
         game.lastWholeSecond = 10;
         bonusBadge.classList.remove('hidden');
@@ -812,11 +812,11 @@
       } else {
         bonusBadge.classList.add('hidden');
         if (settings.difficulty === 'easy') {
-          a = randInt(2, 5);
-          b = randInt(2, 5);
+          b = randInt(1, 5);
+          a = randInt(b, 10);
         } else {
-          a = randInt(6, 12);
           b = randInt(6, 12);
+          a = randInt(b, 24);
         }
         if (selectedMode === 'survival') {
           game.timeLeft = settings.survivalPerQuestion;
@@ -824,15 +824,15 @@
         }
       }
 
-      game.currentAnswer = a + b;
-      questionText.textContent = `${a} + ${b} = ?`;
+      game.currentAnswer = a - b;
+      questionText.textContent = `${a} - ${b} = ?`;
 
-      // Build 4 options (1 correct, 3 distractors)
+      // Build 4 options (1 correct, 3 distractors >= 0)
       const options = new Set([game.currentAnswer]);
       while (options.size < 4) {
-        const offset = randInt(1, 6) * (Math.random() < 0.5 ? 1 : -1);
+        const offset = randInt(1, 5) * (Math.random() < 0.5 ? 1 : -1);
         const candidate = game.currentAnswer + offset;
-        if (candidate > 0 && candidate !== game.currentAnswer) {
+        if (candidate >= 0 && candidate !== game.currentAnswer) {
           options.add(candidate);
         }
       }
